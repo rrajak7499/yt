@@ -1,0 +1,165 @@
+{% extends "downloader/base.html" %}
+
+{% block title %} YouTube Video Downloader {% endblock %}
+{% block content %}
+
+
+<body class="bg-gray-100 min-h-screen flex flex-col items-center justify-start px-4 py-10 font-[Poppins]">
+
+  <!-- Header -->
+  <header class="text-center mb-6">
+    <h1 class="text-4xl font-bold text-primary drop-shadow-sm">⚡ Vid-Grab Pro</h1>
+    <p class="text-gray-500 mt-1">Fast, Multi-Format YouTube Downloader</p>
+  </header>
+
+  <!-- Main Container -->
+  <div class="bg-white rounded-xl shadow-lg p-8 w-full max-w-4xl transition-all duration-300">
+    <!-- Input Section -->
+    <div class="flex flex-col sm:flex-row gap-4 mb-4">
+      <input id="videoUrl" type="text" placeholder="Paste YouTube Video or Playlist URL..."
+        class="flex-grow border-2 border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 text-gray-800 placeholder-gray-400">
+      <button onclick="fetchInfo()"
+        class="bg-primary text-white font-semibold rounded-xl px-6 py-3 shadow-md hover:bg-red-700 hover:shadow-lg active:scale-95 transition-all">
+        🔍 Get Video Info
+      </button>
+    </div>
+
+    <!-- Message -->
+    <p id="message" class="text-center text-red-600 font-medium mb-4"></p>
+
+    
+  </div>
+
+    <!-- Video Details Section -->
+    <div id="videoResult" class="hidden border-t max-w-6xl border-gray-200 pt-6 grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <!-- Left: Thumbnail + Title -->
+      <div class="flex flex-col items-center">
+        <div class="bg-black rounded-lg overflow-hidden shadow-md mb-4">
+          <img id="thumbnail" src="" alt="Video Thumbnail" class="w-full max-h-64 object-cover">
+        </div>
+        <h3 id="title" class="text-lg font-semibold text-gray-800 text-center"></h3>
+      </div>
+
+      <!-- Right: Formats Table -->
+      <div class="overflow-x-auto">
+        <table class="min-w-full border-collapse shadow-md rounded-xl overflow-hidden">
+          <thead>
+            <tr class="bg-secondary text-white text-sm uppercase">
+              <th class="py-3 px-4 text-center">Resolution</th>
+              <th class="py-3 px-4 text-center">Type</th>
+              <th class="py-3 px-4 text-center">Size (MB)</th>
+              <th class="py-3 px-4 text-center">Language</th>
+              <th class="py-3 px-4 text-center">Action</th>
+            </tr>
+          </thead>
+          <tbody id="formatsTableBody" class="text-gray-800 text-center">
+            <!-- Rows inserted dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  <!-- Footer -->
+  <footer class="mt-10 text-gray-500 text-sm">
+    © 2025 Vid-Grab Pro | Built with ⚡ Tailwind & JS
+  </footer>
+
+  <script>
+    async function fetchInfo() {
+      const url = document.getElementById('videoUrl').value.trim();
+      const msg = document.getElementById('message');
+      const result = document.getElementById('videoResult');
+      const tableBody = document.getElementById('formatsTableBody');
+
+      msg.textContent = '';
+      result.classList.add('hidden');
+      tableBody.innerHTML = '';
+
+      if (!url) {
+        msg.textContent = '⚠️ Please enter a YouTube URL.';
+        return;
+      }
+
+      msg.textContent = 'Fetching video info... please wait ⏳';
+
+      try {
+        const response = await fetch('/get_video_info/', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({url})
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || 'Server error');
+        }
+
+        const data = await response.json();
+        if (data.error) throw new Error(data.error);
+
+        msg.textContent = '✅ Info retrieved successfully!';
+        result.classList.remove('hidden');
+        document.getElementById('thumbnail').src = data.thumbnail;
+        document.getElementById('title').textContent = data.title;
+
+        data.formats.forEach(f => {
+          if (!f.filesize || f.filesize <= 0) return;
+
+          const row = `
+            <tr class="odd:bg-gray-50 even:bg-white border-b border-gray-200">
+              <td class="py-2 px-4">${f.resolution || 'N/A'}</td>
+              <td class="py-2 px-4">${f.ext || 'N/A'}</td>
+              <td class="py-2 px-4">${f.filesize.toFixed(2)}</td>
+              <td class="py-2 px-4">${f.language || '—'}</td>
+              <td class="py-2 px-4">
+                <button onclick="downloadVideo('${url}', '${f.format_id}')"
+                  class="bg-success text-white px-4 py-1 rounded-lg hover:bg-emerald-700 transition">
+                  Download
+                </button>
+              </td>
+            </tr>`;
+          tableBody.insertAdjacentHTML('beforeend', row);
+        });
+
+        if (tableBody.children.length === 0) {
+          tableBody.innerHTML = `<tr><td colspan="5" class="py-3 text-gray-500">No downloadable formats available.</td></tr>`;
+        }
+
+      } catch (error) {
+        msg.textContent = `❌ Error: ${error.message}`;
+        result.classList.add('hidden');
+      }
+    }
+
+    async function downloadVideo(url, format_id) {
+      const msg = document.getElementById('message');
+      msg.textContent = 'Downloading video... please wait ⏳';
+      try {
+        const response = await fetch('/download_video/', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({url, format_id})
+        });
+
+        if (!response.ok) {
+          const err = await response.json();
+          throw new Error(err.error || 'Download failed.');
+        }
+
+        const blob = await response.blob();
+        const link = document.createElement('a');
+        const title = document.getElementById('title').textContent.replace(/[^a-z0-9]/gi, '_').toLowerCase().substring(0, 30);
+        link.download = `${title || 'video'}.mp4`;
+        link.href = window.URL.createObjectURL(blob);
+        link.click();
+        window.URL.revokeObjectURL(link.href);
+
+        msg.textContent = '✅ Download complete!';
+      } catch (error) {
+        msg.textContent = `❌ Download failed: ${error.message}`;
+      }
+    }
+  </script>
+</body>
+
+{% endblock %}

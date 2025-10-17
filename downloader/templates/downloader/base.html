@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %} {% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#ff0000',
+            secondary: '#007bff',
+            success: '#10b981',
+          },
+          boxShadow: {
+            md: '0 4px 12px rgba(0,0,0,0.08)',
+            lg: '0 10px 25px rgba(0,0,0,0.15)',
+          },
+          borderRadius: {
+            xl: '12px',
+          }
+        }
+      }
+    }
+  </script>
+</head>
+
+    {% block content %}{% endblock %}
+</html>
